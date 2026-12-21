@@ -1,0 +1,829 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<!-- 外部への通信を一切禁止（データはiPhone内だけで扱う） -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self'; manifest-src 'self'; worker-src 'self'; form-action 'none'; base-uri 'none'">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="ログイン帳">
+<meta name="theme-color" content="#00796B">
+<meta name="format-detection" content="telephone=no">
+<link rel="manifest" href="loginnote_iphone.webmanifest">
+<link rel="apple-touch-icon" href="loginnote_iphone_icon_180.png">
+<link rel="icon" href="loginnote_iphone_icon_192.png">
+<title>ログイン帳</title>
+<style>
+:root{
+  --bar:#00796B; --brand:#00796B; --bg:#f2f5f5; --card:#fff; --text:#182020; --sub:#5e6b6b;
+  --line:#d9e1e1; --danger:#c62828; --field:#fff; --chip:#e0f2f1;
+}
+@media (prefers-color-scheme:dark){
+  :root{ --brand:#4DB6AC; --bg:#0f1414; --card:#1a2121; --text:#e5ecec; --sub:#98a6a6;
+         --line:#2b3535; --danger:#ef5350; --field:#131a1a; --chip:#16302d; }
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;min-height:100%;background:var(--bg);color:var(--text);
+  font-family:-apple-system,BlinkMacSystemFont,"Hiragino Sans","Hiragino Kaku Gothic ProN","Noto Sans JP",sans-serif;
+  font-size:17px;line-height:1.5;-webkit-text-size-adjust:100%}
+button,input,textarea{font:inherit;color:inherit}
+svg{width:24px;height:24px;fill:currentColor;display:block}
+[hidden]{display:none!important}
+
+.view{display:none;min-height:100vh;padding-bottom:calc(env(safe-area-inset-bottom) + 28px)}
+.view.active{display:block}
+
+/* ヘッダー */
+.bar{position:sticky;top:0;z-index:10;display:flex;align-items:center;gap:2px;
+  padding:calc(env(safe-area-inset-top) + 6px) calc(env(safe-area-inset-right) + 6px) 6px calc(env(safe-area-inset-left) + 6px);
+  background:var(--bar);color:#fff;min-height:54px}
+.bar h1{flex:1;margin:0 8px;font-size:18px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.bar button{background:none;border:0;color:#fff;font-size:17px;padding:8px 10px;border-radius:10px;min-height:44px;min-width:44px;display:flex;align-items:center;justify-content:center}
+.bar button:active{background:rgba(255,255,255,.18)}
+.bar .strong{font-weight:700}
+
+.wrap{max-width:640px;margin:0 auto;padding:12px calc(env(safe-area-inset-right) + 14px) 0 calc(env(safe-area-inset-left) + 14px)}
+
+/* 入力欄 */
+label.f{display:block;margin-top:14px}
+label.f>span{display:block;font-size:14px;color:var(--sub);margin:0 0 4px 2px}
+.inp{display:flex;align-items:center;background:var(--field);border:1.5px solid var(--line);border-radius:12px}
+.inp:focus-within{border-color:var(--brand)}
+.inp input,.inp textarea{flex:1;min-width:0;border:0;background:transparent;padding:12px 12px;font-size:17px;outline:none}
+.inp textarea{min-height:120px;resize:vertical}
+.inp button{background:none;border:0;color:var(--sub);padding:8px 10px;min-height:44px}
+.err{color:var(--danger);font-size:14px;margin:4px 2px 0;min-height:0}
+.err:empty{display:none}
+
+.btn{display:block;width:100%;border:0;border-radius:14px;background:var(--brand);color:#fff;font-size:17px;font-weight:600;padding:14px;margin-top:22px;min-height:52px}
+.btn:active{opacity:.8}
+.btn:disabled{opacity:.5}
+.btn.sub{background:var(--chip);color:var(--brand)}
+.btn.danger{background:transparent;color:var(--danger);border:1.5px solid var(--danger)}
+
+/* ログイン画面 */
+#view-auth .wrap{padding-top:calc(env(safe-area-inset-top) + 48px);text-align:center}
+#view-auth form{text-align:left}
+.logo{width:96px;height:96px;border-radius:22px;box-shadow:0 2px 10px rgba(0,0,0,.15)}
+.appname{font-size:24px;font-weight:700;margin:10px 0 0}
+.heading{font-size:20px;font-weight:700;color:var(--brand);margin:18px 0 4px}
+.guide{font-size:14px;color:var(--sub);text-align:left;margin:6px 0 0}
+.notice{background:#fff3cd;color:#5c4400;border-radius:12px;padding:10px 12px;font-size:14px;text-align:left;margin-top:16px}
+@media (prefers-color-scheme:dark){.notice{background:#3a3016;color:#f4dd9a} .btn:not(.sub):not(.danger),.fab{color:#00201c}}
+
+/* 一覧 */
+.search{position:sticky;top:calc(env(safe-area-inset-top) + 54px);z-index:9;background:var(--bg);padding:10px calc(env(safe-area-inset-right) + 14px) 6px calc(env(safe-area-inset-left) + 14px)}
+.search .inp{max-width:640px;margin:0 auto}
+.count{max-width:640px;margin:0 auto;padding:2px 18px 0;font-size:13px;color:var(--sub)}
+ul.list{list-style:none;margin:6px auto 0;padding:0 calc(env(safe-area-inset-right) + 14px) 0 calc(env(safe-area-inset-left) + 14px);max-width:640px}
+ul.list li{margin:0 0 8px}
+ul.list button{display:block;width:100%;text-align:left;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px 16px;min-height:62px}
+ul.list button:active{background:var(--chip)}
+ul.list .t{font-size:17px;font-weight:600;display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+ul.list .s{font-size:14px;color:var(--sub);display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.empty{text-align:center;color:var(--sub);padding:48px 24px;white-space:pre-line}
+.fab{position:fixed;right:calc(env(safe-area-inset-right) + 20px);bottom:calc(env(safe-area-inset-bottom) + 22px);width:62px;height:62px;border-radius:20px;border:0;background:var(--brand);color:#fff;box-shadow:0 4px 14px rgba(0,0,0,.25);display:flex;align-items:center;justify-content:center;z-index:8}
+.fab svg{width:30px;height:30px}
+
+/* ページ（詳細） */
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:10px 6px 8px 16px;margin-bottom:10px}
+.card .lb{font-size:14px;font-weight:600;color:var(--brand)}
+.card .row{display:flex;align-items:center}
+.card .val{flex:1;min-width:0;font-size:19px;padding:4px 0;word-break:break-all;white-space:pre-wrap}
+.card .val.mask{letter-spacing:2px}
+.card button{background:none;border:0;color:var(--sub);width:46px;height:46px;border-radius:12px;display:flex;align-items:center;justify-content:center}
+.card button:active{background:var(--chip)}
+.meta{font-size:13px;color:var(--sub);margin:6px 4px 0}
+.nav{display:flex;gap:10px}
+.nav .btn{margin-top:16px}
+
+/* ダイアログ・メニュー */
+.overlay{position:fixed;inset:0;z-index:50;background:rgba(0,0,0,.45);display:flex;align-items:flex-end;justify-content:center;padding:0 10px calc(env(safe-area-inset-bottom) + 10px)}
+.sheet{width:100%;max-width:520px;background:var(--card);border-radius:18px;padding:18px 16px 12px;max-height:85vh;overflow:auto}
+.sheet h2{margin:0 0 6px;font-size:18px}
+.sheet p{margin:6px 0;font-size:15px;color:var(--sub);white-space:pre-line}
+.sheet .btns{display:flex;gap:10px}
+.sheet .btns .btn{margin-top:18px}
+.menu button{display:block;width:100%;text-align:left;background:none;border:0;border-bottom:1px solid var(--line);padding:14px 6px;font-size:17px}
+.menu button:last-child{border-bottom:0}
+.menu .cancel{text-align:center;color:var(--brand);font-weight:600}
+
+#toast{position:fixed;left:50%;bottom:calc(env(safe-area-inset-bottom) + 100px);transform:translateX(-50%);background:rgba(30,30,30,.92);color:#fff;padding:10px 18px;border-radius:12px;font-size:15px;z-index:60;max-width:88vw;text-align:center;opacity:0;pointer-events:none;transition:opacity .2s}
+#toast.show{opacity:1}
+
+/* アプリ切替画面に中身を映さない */
+#cover{position:fixed;inset:0;z-index:100;background:var(--bg);display:none;align-items:center;justify-content:center}
+body.covered #cover{display:flex}
+</style>
+</head>
+<body>
+
+<div id="cover"><img class="logo" src="loginnote_iphone_icon_180.png" alt=""></div>
+
+<!-- ===== ログイン / 新規登録 ===== -->
+<section class="view" id="view-auth">
+  <div class="wrap">
+    <img class="logo" src="loginnote_iphone_icon_180.png" alt="">
+    <p class="appname">ログイン帳</p>
+    <p class="heading" id="authHeading">ログイン</p>
+    <p class="guide" id="authGuide" hidden>このアプリを開くためのIDとパスワードを決めてください。次回からは起動時に入力します。<br>※パスワードを忘れると登録内容は復元できません（データはこのパスワードで暗号化されます）。</p>
+    <div class="notice" id="installNotice" hidden>まだホーム画面に追加されていません。Safari下部の<b>共有ボタン</b> →「<b>ホーム画面に追加</b>」をしてから、ホーム画面の黒猫アイコンで開いてください。<br>（Safariで開いたまま登録したデータは、ホーム画面のアプリに引き継がれません）</div>
+    <form id="authForm" autocomplete="off" novalidate>
+      <label class="f"><span>ログインID</span>
+        <div class="inp"><input id="authId" type="text" autocapitalize="off" autocorrect="off" spellcheck="false" autocomplete="off" enterkeyhint="next"></div>
+        <p class="err" id="authIdErr"></p></label>
+      <label class="f"><span>パスワード</span>
+        <div class="inp"><input id="authPass" type="password" data-secret autocomplete="off" enterkeyhint="done">
+          <button type="button" class="eye" data-for="authPass" data-auto="1" aria-label="表示"></button></div>
+        <p class="err" id="authPassErr"></p></label>
+      <label class="f" id="authConfirmWrap" hidden><span>パスワード（確認）</span>
+        <div class="inp"><input id="authConfirm" type="password" data-secret autocomplete="off" enterkeyhint="done">
+          <button type="button" class="eye" data-for="authConfirm" data-auto="1" aria-label="表示"></button></div>
+        <p class="err" id="authConfirmErr"></p></label>
+      <button class="btn" id="authSubmit" type="submit">ログイン</button>
+    </form>
+  </div>
+</section>
+
+<!-- ===== 一覧 ===== -->
+<section class="view" id="view-list">
+  <header class="bar">
+    <h1>ログイン帳</h1>
+    <button id="btnMenu" aria-label="メニュー"><svg viewBox="0 0 24 24"><path d="M6 10a2 2 0 1 0 0 4 2 2 0 0 0 0-4zm6 0a2 2 0 1 0 0 4 2 2 0 0 0 0-4zm6 0a2 2 0 1 0 0 4 2 2 0 0 0 0-4z"/></svg></button>
+  </header>
+  <div class="search"><div class="inp">
+    <span style="padding-left:12px;color:var(--sub)"><svg viewBox="0 0 24 24"><path d="M15.5,14h-0.79l-0.28,-0.27C15.41,12.59 16,11.11 16,9.5 16,5.91 13.09,3 9.5,3S3,5.91 3,9.5 5.91,16 9.5,16c1.61,0 3.09,-0.59 4.23,-1.57l0.27,0.28v0.79l5,4.99L20.49,19l-4.99,-5zM9.5,14C7.01,14 5,11.99 5,9.5S7.01,5 9.5,5 14,7.01 14,9.5 11.99,14 9.5,14z"/></svg></span>
+    <input id="search" type="search" placeholder="サービス名・ID・メモで検索" autocapitalize="off" autocorrect="off" spellcheck="false" autocomplete="off">
+  </div></div>
+  <p class="count" id="count"></p>
+  <ul class="list" id="list"></ul>
+  <p class="empty" id="empty" hidden></p>
+  <button class="fab" id="btnAdd" aria-label="追加"><svg viewBox="0 0 24 24"><path d="M19,13h-6v6h-2v-6H5v-2h6V5h2v6h6v2z"/></svg></button>
+</section>
+
+<!-- ===== 1件のページ ===== -->
+<section class="view" id="view-detail">
+  <header class="bar">
+    <button id="detailBack" aria-label="戻る"><svg viewBox="0 0 24 24"><path d="M15.4 7.4 14 6l-6 6 6 6 1.4-1.4L10.8 12z"/></svg></button>
+    <h1 id="detailTitle"></h1>
+    <button id="detailEdit" class="strong">編集</button>
+  </header>
+  <div class="wrap">
+    <div id="fields"></div>
+    <p class="meta" id="detailMeta"></p>
+    <div class="nav">
+      <button class="btn sub" id="btnPrev">◀ 前へ</button>
+      <button class="btn sub" id="btnNext">次へ ▶</button>
+    </div>
+    <button class="btn danger" id="btnDelete">このページを削除</button>
+  </div>
+</section>
+
+<!-- ===== 登録・編集 ===== -->
+<section class="view" id="view-edit">
+  <header class="bar">
+    <button id="editCancel">キャンセル</button>
+    <h1 id="editTitle">新規登録</h1>
+    <button id="editSave" class="strong">保存</button>
+  </header>
+  <div class="wrap">
+    <form id="editForm" autocomplete="off" novalidate>
+      <label class="f"><span>サービス名・サイト名（必須）</span>
+        <div class="inp"><input id="eTitle" type="text" autocomplete="off"></div>
+        <p class="err" id="eTitleErr"></p></label>
+      <label class="f"><span>ID</span>
+        <div class="inp"><input id="eLoginId" type="text" autocapitalize="off" autocorrect="off" spellcheck="false" autocomplete="off"></div></label>
+      <label class="f"><span>パスワード1</span>
+        <div class="inp"><input id="ePass1" type="password" data-secret autocapitalize="off" autocorrect="off" spellcheck="false" autocomplete="off">
+          <button type="button" class="eye" data-for="ePass1" aria-label="表示"></button></div></label>
+      <label class="f"><span>パスワード2</span>
+        <div class="inp"><input id="ePass2" type="password" data-secret autocapitalize="off" autocorrect="off" spellcheck="false" autocomplete="off">
+          <button type="button" class="eye" data-for="ePass2" aria-label="表示"></button></div></label>
+      <label class="f"><span>パスワード3</span>
+        <div class="inp"><input id="ePass3" type="password" data-secret autocapitalize="off" autocorrect="off" spellcheck="false" autocomplete="off">
+          <button type="button" class="eye" data-for="ePass3" aria-label="表示"></button></div></label>
+      <label class="f"><span>メモ</span>
+        <div class="inp"><textarea id="eMemo" autocomplete="off"></textarea></div></label>
+      <button class="btn" type="submit">保存</button>
+    </form>
+  </div>
+</section>
+
+<!-- ===== アプリのID・パスワード変更 ===== -->
+<section class="view" id="view-account">
+  <header class="bar">
+    <button id="accountBack" aria-label="戻る"><svg viewBox="0 0 24 24"><path d="M15.4 7.4 14 6l-6 6 6 6 1.4-1.4L10.8 12z"/></svg></button>
+    <h1>ID・パスワードの変更</h1>
+  </header>
+  <div class="wrap">
+    <form id="accountForm" autocomplete="off" novalidate>
+      <label class="f"><span>現在のパスワード</span>
+        <div class="inp"><input id="aCurrent" type="password" data-secret autocomplete="off">
+          <button type="button" class="eye" data-for="aCurrent" data-auto="1" aria-label="表示"></button></div>
+        <p class="err" id="aCurrentErr"></p></label>
+      <label class="f"><span>新しいID</span>
+        <div class="inp"><input id="aNewId" type="text" autocapitalize="off" autocorrect="off" spellcheck="false" autocomplete="off"></div>
+        <p class="err" id="aNewIdErr"></p></label>
+      <label class="f"><span>新しいパスワード（6文字以上）</span>
+        <div class="inp"><input id="aNewPass" type="password" data-secret autocomplete="off">
+          <button type="button" class="eye" data-for="aNewPass" data-auto="1" aria-label="表示"></button></div>
+        <p class="err" id="aNewPassErr"></p></label>
+      <label class="f"><span>新しいパスワード（確認）</span>
+        <div class="inp"><input id="aConfirm" type="password" data-secret autocomplete="off">
+          <button type="button" class="eye" data-for="aConfirm" data-auto="1" aria-label="表示"></button></div>
+        <p class="err" id="aConfirmErr"></p></label>
+      <button class="btn" id="accountSave" type="submit">変更する</button>
+    </form>
+  </div>
+</section>
+
+<div id="toast" role="status"></div>
+<input type="file" id="fileCsv" accept=".csv,.txt,.tsv,text/csv,text/plain" hidden>
+<input type="file" id="fileBackup" accept=".lnb,application/octet-stream" hidden>
+
+<script>
+'use strict';
+/* =====================================================================
+   ログイン帳 iPhone版
+   ・データは iPhone 内（このアプリ専用の保存領域）だけに保存
+   ・保存データ全体（ID・登録内容）をログインパスワードから作った鍵で
+     AES-256-GCM 暗号化。パスワード自体はどこにも保存しない
+     （鍵の作成：PBKDF2-SHA256 31万回・ランダムなソルト付き）
+   ・バックアップ(.lnb)は Android 版と同じ形式（相互に読み込み可）
+   ===================================================================== */
+
+const VAULT_KEY = 'loginnote_iphone_vault';
+const STATE_KEY = 'loginnote_iphone_auth';
+const ITER = 310000;            // ログイン用 PBKDF2 回数
+const BACKUP_ITER = 120000;     // バックアップ用（Android版と同じ）
+const LOCK_TIMEOUT = 30000;     // 30秒以上離れたら再ログイン
+const PEEK_MS = 5000;           // パスワード一時表示の時間
+const MAX_FAILS = 5, FAIL_LOCK_MS = 30000, MIN_PASS = 6;
+
+const $ = (s) => document.querySelector(s);
+const te = new TextEncoder(), td = new TextDecoder();
+let session = null;   // { key, salt, iter, loginId, entries }
+let currentId = null, editingId = null;
+
+/* ---------- 暗号化 ---------- */
+function toB64(u8) { let s = ''; for (let i = 0; i < u8.length; i += 0x8000) s += String.fromCharCode.apply(null, u8.subarray(i, i + 0x8000)); return btoa(s); }
+function fromB64(b) { const s = atob(b); const u = new Uint8Array(s.length); for (let i = 0; i < s.length; i++) u[i] = s.charCodeAt(i); return u; }
+function rand(n) { return crypto.getRandomValues(new Uint8Array(n)); }
+async function deriveKey(pass, salt, iter) {
+  const base = await crypto.subtle.importKey('raw', te.encode(pass), 'PBKDF2', false, ['deriveKey']);
+  return crypto.subtle.deriveKey({ name: 'PBKDF2', salt, iterations: iter, hash: 'SHA-256' }, base,
+    { name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt']);
+}
+async function encryptBytes(key, bytes) {
+  const iv = rand(12);
+  const ct = new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, key, bytes));
+  return { iv, ct };
+}
+async function decryptBytes(key, iv, ct) {
+  return new Uint8Array(await crypto.subtle.decrypt({ name: 'AES-GCM', iv }, key, ct));
+}
+
+/* ---------- 保存データ ---------- */
+function hasVault() { return !!localStorage.getItem(VAULT_KEY); }
+function readVault() { return JSON.parse(localStorage.getItem(VAULT_KEY)); }
+
+async function saveVault() {
+  const plain = te.encode(JSON.stringify({ loginId: session.loginId, entries: session.entries }));
+  const { iv, ct } = await encryptBytes(session.key, plain);
+  localStorage.setItem(VAULT_KEY, JSON.stringify({
+    v: 1, salt: toB64(session.salt), iter: session.iter, iv: toB64(iv), ct: toB64(ct)
+  }));
+}
+async function createVault(loginId, pass) {
+  const salt = rand(16);
+  session = { key: await deriveKey(pass, salt, ITER), salt, iter: ITER, loginId, entries: [] };
+  await saveVault();
+}
+/** IDとパスワードが合えば session を作って true */
+async function openVault(loginId, pass) {
+  const v = readVault();
+  const salt = fromB64(v.salt);
+  const key = await deriveKey(pass, salt, v.iter);
+  let data;
+  try { data = JSON.parse(td.decode(await decryptBytes(key, fromB64(v.iv), fromB64(v.ct)))); }
+  catch (e) { return false; }
+  if (data.loginId !== loginId) return false;
+  session = { key, salt, iter: v.iter, loginId: data.loginId, entries: (data.entries || []).map(normEntry) };
+  return true;
+}
+async function checkPassword(pass) {
+  const v = readVault();
+  const key = await deriveKey(pass, fromB64(v.salt), v.iter);
+  try { await decryptBytes(key, fromB64(v.iv), fromB64(v.ct)); return true; } catch (e) { return false; }
+}
+async function changeCredentials(newId, newPass) {
+  const salt = rand(16);
+  session.key = await deriveKey(newPass, salt, ITER);
+  session.salt = salt; session.iter = ITER; session.loginId = newId;
+  await saveVault();
+}
+async function persist() {
+  try { await saveVault(); return true; }
+  catch (e) { toast('保存に失敗しました：' + (e.message || e)); return false; }
+}
+
+/* ---------- 連続失敗ロック ---------- */
+function authState() { try { return JSON.parse(localStorage.getItem(STATE_KEY)) || { fails: 0, lockUntil: 0 }; } catch (e) { return { fails: 0, lockUntil: 0 }; } }
+function lockRemaining() { return Math.max(0, authState().lockUntil - Date.now()); }
+function recordFail() {
+  const s = authState(); s.fails = (s.fails || 0) + 1;
+  if (s.fails >= MAX_FAILS) { s.fails = 0; s.lockUntil = Date.now() + FAIL_LOCK_MS; }
+  localStorage.setItem(STATE_KEY, JSON.stringify(s));
+}
+function resetFails() { localStorage.setItem(STATE_KEY, JSON.stringify({ fails: 0, lockUntil: 0 })); }
+function lockMsg(ms) { return `続けて間違えたため、あと${Math.ceil(ms / 1000)}秒お待ちください`; }
+
+/* ---------- ログイン情報1件 ---------- */
+function uuid() { return crypto.randomUUID ? crypto.randomUUID() : Array.from(rand(16), b => b.toString(16).padStart(2, '0')).join(''); }
+function normEntry(o) {
+  return {
+    id: String(o.id || uuid()), title: String(o.title || ''), loginId: String(o.loginId || ''),
+    password1: String(o.password1 || ''), password2: String(o.password2 || ''), password3: String(o.password3 || ''),
+    memo: String(o.memo || ''), updatedAt: Number(o.updatedAt) || 0
+  };
+}
+const collator = new Intl.Collator('ja', { sensitivity: 'base', numeric: true });
+function sorted() { return [...session.entries].sort((a, b) => collator.compare(a.title, b.title)); }
+function findEntry(id) { return session.entries.find(e => e.id === id); }
+
+/* ---------- 共通UI ---------- */
+const ICON_EYE = '<svg viewBox="0 0 24 24"><path d="M12,4.5C7,4.5 2.73,7.61 1,12c1.73,4.39 6,7.5 11,7.5s9.27,-3.11 11,-7.5c-1.73,-4.39 -6,-7.5 -11,-7.5zM12,17c-2.76,0 -5,-2.24 -5,-5s2.24,-5 5,-5 5,2.24 5,5 -2.24,5 -5,5zM12,9c-1.66,0 -3,1.34 -3,3s1.34,3 3,3 3,-1.34 3,-3 -1.34,-3 -3,-3z"/></svg>';
+const ICON_EYE_OFF = '<svg viewBox="0 0 24 24"><path d="M12,7c2.76,0 5,2.24 5,5 0,0.65 -0.13,1.26 -0.36,1.83l2.92,2.92c1.51,-1.26 2.7,-2.89 3.43,-4.75 -1.73,-4.39 -6,-7.5 -11,-7.5 -1.4,0 -2.74,0.25 -3.98,0.7l2.16,2.16C10.74,7.13 11.35,7 12,7zM2,4.27l2.28,2.28 0.46,0.46C3.08,8.3 1.78,10.02 1,12c1.73,4.39 6,7.5 11,7.5 1.55,0 3.03,-0.3 4.38,-0.84l0.42,0.42L19.73,22 21,20.73 3.27,3 2,4.27zM7.53,9.8l1.55,1.55c-0.05,0.21 -0.08,0.43 -0.08,0.65 0,1.66 1.34,3 3,3 0.22,0 0.44,-0.03 0.65,-0.08l1.55,1.55c-0.67,0.33 -1.41,0.53 -2.2,0.53 -2.76,0 -5,-2.24 -5,-5 0,-0.79 0.2,-1.53 0.53,-2.2zM11.84,9.02l3.15,3.15 0.02,-0.16c0,-1.66 -1.34,-3 -3,-3l-0.17,0.01z"/></svg>';
+const ICON_COPY = '<svg viewBox="0 0 24 24"><path d="M16,1L4,1c-1.1,0 -2,0.9 -2,2v14h2L4,3h12L16,1zM19,5L8,5c-1.1,0 -2,0.9 -2,2v14c0,1.1 0.9,2 2,2h11c1.1,0 2,-0.9 2,-2L21,7c0,-1.1 -0.9,-2 -2,-2zM19,21L8,21L8,7h11v14z"/></svg>';
+
+function show(view) {
+  document.querySelectorAll('.view').forEach(v => v.classList.toggle('active', v.id === 'view-' + view));
+  window.scrollTo(0, 0);
+}
+let toastTimer = 0;
+function toast(msg, ms = 2600) {
+  const t = $('#toast'); t.textContent = msg; t.classList.add('show');
+  clearTimeout(toastTimer); toastTimer = setTimeout(() => t.classList.remove('show'), ms);
+}
+function setErr(id, msg) { $('#' + id).textContent = msg || ''; }
+function today() { const d = new Date(); return `${d.getFullYear()}${String(d.getMonth() + 1).padStart(2, '0')}${String(d.getDate()).padStart(2, '0')}`; }
+function fmtDate(ms) {
+  if (!ms) return '';
+  const d = new Date(ms), p = (n) => String(n).padStart(2, '0');
+  return `${d.getFullYear()}/${p(d.getMonth() + 1)}/${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}`;
+}
+
+/* パスワード欄の目のボタン（data-auto="1" は 5秒で自動的に伏せ字へ） */
+const peekTimers = new Map();
+function setEye(btn, shown) { btn.innerHTML = shown ? ICON_EYE_OFF : ICON_EYE; btn.setAttribute('aria-label', shown ? '隠す' : '表示'); }
+function hideSecret(input) {
+  clearTimeout(peekTimers.get(input)); input.type = 'password';
+  const btn = document.querySelector(`.eye[data-for="${input.id}"]`); if (btn) setEye(btn, false);
+}
+function hideAllSecrets() { document.querySelectorAll('input[data-secret]').forEach(hideSecret); }
+document.querySelectorAll('.eye').forEach(btn => {
+  const input = document.getElementById(btn.dataset.for);
+  setEye(btn, false);
+  btn.addEventListener('click', () => {
+    if (input.type === 'password') {
+      input.type = 'text'; setEye(btn, true);
+      if (btn.dataset.auto) {
+        clearTimeout(peekTimers.get(input));
+        peekTimers.set(input, setTimeout(() => hideSecret(input), PEEK_MS));
+      }
+    } else hideSecret(input);
+  });
+});
+
+/* ダイアログ（入力欄つき）。onOk はボタン押下の中で同期実行（共有シートを開くため） */
+function dialog({ title, message = '', fields = [], ok = 'OK', cancel = 'キャンセル', danger = false, validate, onOk }) {
+  return new Promise(resolve => {
+    const ov = document.createElement('div'); ov.className = 'overlay';
+    const sh = document.createElement('div'); sh.className = 'sheet'; ov.appendChild(sh);
+    const h = document.createElement('h2'); h.textContent = title; sh.appendChild(h);
+    if (message) { const p = document.createElement('p'); p.textContent = message; sh.appendChild(p); }
+    const inputs = fields.map(f => {
+      const lab = document.createElement('label'); lab.className = 'f';
+      const sp = document.createElement('span'); sp.textContent = f.label; lab.appendChild(sp);
+      const box = document.createElement('div'); box.className = 'inp';
+      const inp = document.createElement('input'); inp.type = f.type || 'text';
+      inp.autocomplete = 'off'; inp.setAttribute('autocapitalize', 'off'); inp.spellcheck = false;
+      box.appendChild(inp); lab.appendChild(box); sh.appendChild(lab); return inp;
+    });
+    const err = document.createElement('p'); err.className = 'err'; sh.appendChild(err);
+    const btns = document.createElement('div'); btns.className = 'btns';
+    const bc = document.createElement('button'); bc.className = 'btn sub'; bc.textContent = cancel;
+    const bo = document.createElement('button'); bo.className = 'btn' + (danger ? ' danger' : ''); bo.textContent = ok;
+    if (cancel) btns.appendChild(bc);
+    btns.appendChild(bo); sh.appendChild(btns);
+    const close = (val) => { ov.remove(); resolve(val); };
+    bc.onclick = () => close(null);
+    bo.onclick = () => {
+      const vals = inputs.map(i => i.value);
+      if (validate) { const m = validate(vals); if (m) { err.textContent = m; return; } }
+      if (onOk) onOk(vals);
+      close(vals);
+    };
+    ov.addEventListener('click', (e) => { if (e.target === ov && cancel) close(null); });
+    document.body.appendChild(ov);
+    if (inputs[0]) setTimeout(() => inputs[0].focus(), 50);
+  });
+}
+
+/* 作成したファイルを「ファイルに保存」/共有 */
+function offerFile(file, message) {
+  return dialog({
+    title: 'ファイルの準備ができました', message: message + '\n\n「保存する」→ 共有メニューの「\"ファイル\"に保存」で保存できます。',
+    ok: '保存する', cancel: '閉じる',
+    onOk: () => {
+      if (navigator.canShare && navigator.canShare({ files: [file] })) {
+        navigator.share({ files: [file] }).catch(() => {});
+      } else {
+        const url = URL.createObjectURL(file);
+        const a = document.createElement('a'); a.href = url; a.download = file.name;
+        document.body.appendChild(a); a.click(); a.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 60000);
+      }
+    }
+  });
+}
+
+async function copyText(label, text) {
+  try { await navigator.clipboard.writeText(text); }
+  catch (e) {
+    const ta = document.createElement('textarea'); ta.value = text; ta.setAttribute('readonly', '');
+    ta.style.position = 'fixed'; ta.style.opacity = '0'; document.body.appendChild(ta);
+    ta.select(); ta.setSelectionRange(0, text.length); document.execCommand('copy'); ta.remove();
+  }
+  toast(`${label}をコピーしました`);
+}
+
+/* ---------- ログイン / 新規登録 ---------- */
+function isStandalone() { return window.navigator.standalone === true || matchMedia('(display-mode: standalone)').matches; }
+function isIOS() { return /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1); }
+
+function showAuth() {
+  const reg = !hasVault();
+  $('#authHeading').textContent = reg ? '新規登録' : 'ログイン';
+  $('#authGuide').hidden = !reg;
+  $('#authConfirmWrap').hidden = !reg;
+  $('#authSubmit').textContent = reg ? '登録する' : 'ログイン';
+  $('#installNotice').hidden = !(isIOS() && !isStandalone());
+  ['authId', 'authPass', 'authConfirm'].forEach(id => { $('#' + id).value = ''; });
+  ['authIdErr', 'authPassErr', 'authConfirmErr'].forEach(id => setErr(id, ''));
+  hideAllSecrets();
+  show('auth');
+}
+
+$('#authForm').addEventListener('submit', async (ev) => {
+  ev.preventDefault();
+  ['authIdErr', 'authPassErr', 'authConfirmErr'].forEach(id => setErr(id, ''));
+  const id = $('#authId').value.trim(), pass = $('#authPass').value, conf = $('#authConfirm').value;
+  const btn = $('#authSubmit'); btn.disabled = true;
+  try {
+    if (!hasVault()) {
+      if (!id) return setErr('authIdErr', 'IDを入力してください');
+      if (pass.length < MIN_PASS) return setErr('authPassErr', `${MIN_PASS}文字以上にしてください`);
+      if (pass !== conf) return setErr('authConfirmErr', '一致しません');
+      await createVault(id, pass);
+      resetFails();
+      toast('登録しました');
+      afterLogin();
+    } else {
+      const rem = lockRemaining();
+      if (rem > 0) return setErr('authPassErr', lockMsg(rem));
+      if (await openVault(id, pass)) { resetFails(); afterLogin(); }
+      else {
+        recordFail(); $('#authPass').value = '';
+        const r = lockRemaining();
+        setErr('authPassErr', r > 0 ? lockMsg(r) : 'IDまたはパスワードが違います');
+      }
+    }
+  } catch (e) {
+    setErr('authPassErr', 'エラー：' + (e.message || e));
+  } finally { btn.disabled = false; }
+});
+
+function afterLogin() {
+  $('#authPass').value = ''; $('#authConfirm').value = '';
+  if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
+  $('#search').value = '';
+  renderList(); show('list');
+}
+
+function lock() {
+  session = null; currentId = null; editingId = null;
+  document.querySelectorAll('#view-edit input, #view-edit textarea, #view-account input').forEach(i => { i.value = ''; });
+  $('#fields').replaceChildren(); $('#list').replaceChildren();
+  document.querySelectorAll('.overlay').forEach(o => o.remove());
+  showAuth();
+}
+
+/* 30秒以上アプリを離れたら再ログイン。アプリ切替画面には中身を映さない */
+let hiddenAt = 0;
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) { hiddenAt = Date.now(); document.body.classList.add('covered'); hideAllSecrets(); }
+  else {
+    if (session && Date.now() - hiddenAt > LOCK_TIMEOUT) lock();
+    document.body.classList.remove('covered');
+  }
+});
+
+/* ---------- 一覧 ---------- */
+function renderList() {
+  if (!session) return;
+  const q = $('#search').value.trim().toLowerCase();
+  const all = sorted();
+  const list = q ? all.filter(e => [e.title, e.loginId, e.memo].some(s => s.toLowerCase().includes(q))) : all;
+  const ul = $('#list'); ul.replaceChildren();
+  for (const e of list) {
+    const li = document.createElement('li'); const b = document.createElement('button');
+    const t = document.createElement('span'); t.className = 't'; t.textContent = e.title || '（名称なし）';
+    b.appendChild(t);
+    if (e.loginId) { const s = document.createElement('span'); s.className = 's'; s.textContent = e.loginId; b.appendChild(s); }
+    b.onclick = () => openDetail(e.id);
+    li.appendChild(b); ul.appendChild(li);
+  }
+  $('#count').textContent = all.length ? (q ? `${list.length}件 / 全${all.length}件` : `全${all.length}件`) : '';
+  const empty = $('#empty');
+  empty.hidden = list.length > 0;
+  empty.textContent = all.length === 0 ? 'まだ登録がありません。\n右下の＋ボタンで追加してください。' : '該当する項目がありません';
+}
+$('#search').addEventListener('input', renderList);
+$('#btnAdd').onclick = () => openEdit(null);
+
+/* ---------- 1件のページ ---------- */
+function openDetail(id) { currentId = id; renderDetail(); show('detail'); }
+function renderDetail() {
+  const e = findEntry(currentId);
+  if (!e) { renderList(); show('list'); return; }
+  $('#detailTitle').textContent = e.title || '（名称なし）';
+  const box = $('#fields'); box.replaceChildren();
+  const rows = [['ID', e.loginId, false], ['パスワード1', e.password1, true], ['パスワード2', e.password2, true],
+                ['パスワード3', e.password3, true], ['メモ', e.memo, false]];
+  for (const [label, value, secret] of rows) {
+    if (!value) continue;
+    const card = document.createElement('div'); card.className = 'card';
+    const lb = document.createElement('div'); lb.className = 'lb'; lb.textContent = label; card.appendChild(lb);
+    const row = document.createElement('div'); row.className = 'row';
+    const val = document.createElement('div'); val.className = 'val'; row.appendChild(val);
+    let shown = !secret;
+    const eye = document.createElement('button');
+    const upd = () => { val.textContent = shown ? value : '••••••••'; val.classList.toggle('mask', !shown); setEye(eye, shown); };
+    if (secret) { eye.onclick = () => { shown = !shown; upd(); }; row.appendChild(eye); }
+    const cp = document.createElement('button'); cp.innerHTML = ICON_COPY; cp.setAttribute('aria-label', 'コピー');
+    cp.onclick = () => copyText(label, value); row.appendChild(cp);
+    card.appendChild(row); box.appendChild(card); upd();
+  }
+  if (!box.children.length) {
+    const p = document.createElement('p'); p.className = 'empty';
+    p.textContent = '入力された項目がありません。右上の「編集」から入力してください。'; box.appendChild(p);
+  }
+  $('#detailMeta').textContent = e.updatedAt ? '最終更新：' + fmtDate(e.updatedAt) : '';
+  const list = sorted(), i = list.findIndex(x => x.id === currentId);
+  $('#btnPrev').disabled = i <= 0;
+  $('#btnNext').disabled = i < 0 || i >= list.length - 1;
+}
+function move(delta) {
+  const list = sorted(), i = list.findIndex(x => x.id === currentId) + delta;
+  if (i >= 0 && i < list.length) { currentId = list[i].id; renderDetail(); window.scrollTo(0, 0); }
+}
+$('#btnPrev').onclick = () => move(-1);
+$('#btnNext').onclick = () => move(1);
+$('#detailBack').onclick = () => { renderList(); show('list'); };
+$('#detailEdit').onclick = () => openEdit(currentId);
+$('#btnDelete').onclick = async () => {
+  const e = findEntry(currentId); if (!e) return;
+  const r = await dialog({ title: '削除の確認', message: `「${e.title}」を削除しますか？元に戻せません。`, ok: '削除', danger: true });
+  if (!r) return;
+  session.entries = session.entries.filter(x => x.id !== e.id);
+  if (await persist()) { toast('削除しました'); renderList(); show('list'); }
+};
+
+/* ---------- 登録・編集 ---------- */
+function openEdit(id) {
+  editingId = id;
+  const e = id ? findEntry(id) : null;
+  $('#editTitle').textContent = e ? '編集' : '新規登録';
+  $('#eTitle').value = e ? e.title : ''; $('#eLoginId').value = e ? e.loginId : '';
+  $('#ePass1').value = e ? e.password1 : ''; $('#ePass2').value = e ? e.password2 : '';
+  $('#ePass3').value = e ? e.password3 : ''; $('#eMemo').value = e ? e.memo : '';
+  setErr('eTitleErr', ''); hideAllSecrets();
+  show('edit');
+}
+async function saveEdit() {
+  const title = $('#eTitle').value.trim();
+  if (!title) { setErr('eTitleErr', 'サービス名を入力してください'); $('#eTitle').focus(); return; }
+  const old = editingId ? findEntry(editingId) : null;
+  const entry = {
+    id: old ? old.id : uuid(), title, loginId: $('#eLoginId').value.trim(),
+    password1: $('#ePass1').value, password2: $('#ePass2').value, password3: $('#ePass3').value,
+    memo: $('#eMemo').value, updatedAt: Date.now()
+  };
+  if (old) session.entries = session.entries.map(x => x.id === old.id ? entry : x);
+  else session.entries.push(entry);
+  if (await persist()) {
+    toast('保存しました');
+    ['ePass1', 'ePass2', 'ePass3'].forEach(i => { $('#' + i).value = ''; });
+    openDetail(entry.id);
+  }
+}
+$('#editForm').addEventListener('submit', (ev) => { ev.preventDefault(); saveEdit(); });
+$('#editSave').onclick = saveEdit;
+$('#editCancel').onclick = () => { if (editingId && findEntry(editingId)) openDetail(editingId); else { renderList(); show('list'); } };
+
+/* ---------- アプリのID・パスワード変更 ---------- */
+function openAccount() {
+  ['aCurrent', 'aNewId', 'aNewPass', 'aConfirm'].forEach(i => { $('#' + i).value = ''; });
+  ['aCurrentErr', 'aNewIdErr', 'aNewPassErr', 'aConfirmErr'].forEach(i => setErr(i, ''));
+  hideAllSecrets(); show('account');
+}
+$('#accountBack').onclick = () => { renderList(); show('list'); };
+$('#accountForm').addEventListener('submit', async (ev) => {
+  ev.preventDefault();
+  ['aCurrentErr', 'aNewIdErr', 'aNewPassErr', 'aConfirmErr'].forEach(i => setErr(i, ''));
+  const rem = lockRemaining(); if (rem > 0) return setErr('aCurrentErr', lockMsg(rem));
+  const cur = $('#aCurrent').value, nid = $('#aNewId').value.trim(), np = $('#aNewPass').value, nc = $('#aConfirm').value;
+  if (!nid) return setErr('aNewIdErr', 'IDを入力してください');
+  if (np.length < MIN_PASS) return setErr('aNewPassErr', `${MIN_PASS}文字以上にしてください`);
+  if (np !== nc) return setErr('aConfirmErr', '一致しません');
+  const btn = $('#accountSave'); btn.disabled = true;
+  try {
+    if (!(await checkPassword(cur))) {
+      recordFail(); $('#aCurrent').value = '';
+      const r = lockRemaining(); return setErr('aCurrentErr', r > 0 ? lockMsg(r) : '現在のパスワードが違います');
+    }
+    resetFails();
+    await changeCredentials(nid, np);
+    toast('変更しました。次回から新しいID・パスワードでログインしてください。', 3500);
+    renderList(); show('list');
+  } catch (e) { setErr('aCurrentErr', 'エラー：' + (e.message || e)); }
+  finally { btn.disabled = false; }
+});
+
+/* ---------- メニュー ---------- */
+$('#btnMenu').onclick = () => {
+  const ov = document.createElement('div'); ov.className = 'overlay';
+  const sh = document.createElement('div'); sh.className = 'sheet menu'; ov.appendChild(sh);
+  const items = [
+    ['テキスト（CSV）で書き出す', exportCsv],
+    ['テキスト（CSV）から読み込む', () => $('#fileCsv').click()],
+    ['バックアップを書き出す（暗号化）', exportBackup],
+    ['バックアップを読み込む', () => $('#fileBackup').click()],
+    ['アプリのID・パスワード変更', openAccount],
+    ['ロックする', lock],
+  ];
+  for (const [label, fn] of items) {
+    const b = document.createElement('button'); b.textContent = label;
+    b.onclick = () => { ov.remove(); fn(); }; sh.appendChild(b);
+  }
+  const c = document.createElement('button'); c.className = 'cancel'; c.textContent = 'キャンセル';
+  c.onclick = () => ov.remove(); sh.appendChild(c);
+  ov.addEventListener('click', (e) => { if (e.target === ov) ov.remove(); });
+  document.body.appendChild(ov);
+};
+
+/* ---------- テキスト（CSV） ---------- */
+const CSV_HEADER = ['サービス名', 'ID', 'パスワード1', 'パスワード2', 'パスワード3', 'メモ'];
+const COLUMN_NAMES = {
+  'サービス名': 0, 'サイト名': 0, 'サービス': 0, '名称': 0, 'title': 0,
+  'id': 1, 'ログインid': 1, 'ユーザーid': 1, 'ユーザー名': 1, 'loginid': 1,
+  'パスワード1': 2, 'パスワード': 2, 'pw1': 2, 'password1': 2, 'password': 2,
+  'パスワード2': 3, 'pw2': 3, 'password2': 3,
+  'パスワード3': 4, 'pw3': 4, 'password3': 4,
+  'メモ': 5, '備考': 5, 'memo': 5, 'note': 5
+};
+const q = (s) => '"' + String(s).replace(/"/g, '""') + '"';
+function toCsv(entries) {
+  let s = '\uFEFF' + CSV_HEADER.map(q).join(',') + '\r\n';
+  for (const e of entries) s += [e.title, e.loginId, e.password1, e.password2, e.password3, e.memo].map(q).join(',') + '\r\n';
+  return s;
+}
+function decodeText(bytes) {
+  try { return new TextDecoder('utf-8', { fatal: true }).decode(bytes); }
+  catch (e) { return new TextDecoder('shift_jis').decode(bytes); }
+}
+function parseRows(text, delim) {
+  const rows = []; let row = [], field = '', inQ = false;
+  for (let i = 0; i < text.length; i++) {
+    const c = text[i];
+    if (inQ) {
+      if (c === '"') { if (text[i + 1] === '"') { field += '"'; i++; } else inQ = false; }
+      else field += c;
+    } else if (c === '"') inQ = true;
+    else if (c === delim) { row.push(field); field = ''; }
+    else if (c === '\r') { /* skip */ }
+    else if (c === '\n') { row.push(field); field = ''; rows.push(row); row = []; }
+    else field += c;
+  }
+  if (field !== '' || row.length) { row.push(field); rows.push(row); }
+  return rows;
+}
+const normName = (s) => s.trim().replace(/^\uFEFF/, '').toLowerCase().replace(/[ 　_]/g, '');
+function parseCsv(bytes) {
+  let text = decodeText(bytes).replace(/^\uFEFF/, '');
+  const first = text.split('\n')[0];
+  const delim = (first.split('\t').length > first.split(',').length) ? '\t' : ',';
+  const rows = parseRows(text, delim).filter(r => r.some(c => c.trim() !== ''));
+  if (!rows.length) return [];
+  let map = [0, 1, 2, 3, 4, 5], data = rows;
+  const hits = rows[0].map(c => COLUMN_NAMES[normName(c)]);
+  if (hits.filter(h => h !== undefined).length >= 2) {
+    map = [-1, -1, -1, -1, -1, -1];
+    hits.forEach((f, col) => { if (f !== undefined && map[f] < 0) map[f] = col; });
+    data = rows.slice(1);
+  }
+  const cell = (r, f) => (map[f] >= 0 && map[f] < r.length) ? r[map[f]] : '';
+  const now = Date.now();
+  return data.map(r => {
+    const title = cell(r, 0).trim(), loginId = cell(r, 1).trim();
+    if (!title && !loginId) return null;
+    return { id: uuid(), title: title || loginId, loginId, password1: cell(r, 2), password2: cell(r, 3),
+             password3: cell(r, 4), memo: cell(r, 5).replace(/\r\n/g, '\n'), updatedAt: now };
+  }).filter(Boolean);
+}
+async function exportCsv() {
+  const ok = await dialog({
+    title: 'テキスト（CSV）で書き出す',
+    message: 'パスワードが暗号化されずにそのまま書かれたファイルになります。\n\n・他人に見られる場所に置かない\n・使い終わったらファイルを削除する\n\nを守ってください。書き出しますか？',
+    ok: '書き出す'
+  });
+  if (!ok) return;
+  const list = sorted();
+  const file = new File([toCsv(list)], `loginnote_iphone_${today()}.csv`, { type: 'text/csv' });
+  offerFile(file, `${list.length}件をテキスト（CSV）にしました。使い終わったらファイルは削除してください。`);
+}
+$('#fileCsv').addEventListener('change', async (ev) => {
+  const f = ev.target.files[0]; ev.target.value = ''; if (!f || !session) return;
+  let entries;
+  try { entries = parseCsv(new Uint8Array(await f.arrayBuffer())); }
+  catch (e) { toast('読み込みに失敗しました：' + (e.message || e)); return; }
+  if (!entries.length) { toast('取り込める行がありませんでした。1行目を「サービス名,ID,パスワード1,パスワード2,パスワード3,メモ」にしてください。', 4500); return; }
+  const r = await dialog({
+    title: 'テキストの読み込み',
+    message: `${entries.length}件が見つかりました。取り込みますか？\n\nサービス名とIDが両方同じ項目は上書き、それ以外は追加されます。`,
+    ok: '取り込む'
+  });
+  if (!r) return;
+  let added = 0, updated = 0;
+  for (const e of entries) {
+    const i = session.entries.findIndex(x => x.title === e.title && x.loginId === e.loginId);
+    if (i >= 0) { session.entries[i] = { ...e, id: session.entries[i].id }; updated++; }
+    else { session.entries.push(e); added++; }
+  }
+  if (await persist()) { toast(`追加 ${added}件・更新 ${updated}件`, 3500); renderList(); }
+});
+
+/* ---------- 暗号化バックアップ（Android版と同じ形式） ----------
+   "LNB1"(4) + salt(16) + iv(12) + AES-GCM暗号文（PBKDF2-SHA256 12万回） */
+const MAGIC = te.encode('LNB1');
+async function exportBackup() {
+  const vals = await dialog({
+    title: 'バックアップを書き出す',
+    message: 'バックアップファイルを暗号化するパスフレーズ（8文字以上）を決めてください。読み込むときに必要です。忘れると復元できません。',
+    fields: [{ label: 'パスフレーズ', type: 'password' }, { label: 'パスフレーズ（確認）', type: 'password' }],
+    validate: ([a, b]) => a.length < 8 ? '8文字以上にしてください' : (a !== b ? '一致しません' : '')
+  });
+  if (!vals) return;
+  const plain = te.encode(JSON.stringify({ format: 'LoginNote', version: 1, entries: session.entries }));
+  const salt = rand(16);
+  const key = await deriveKey(vals[0], salt, BACKUP_ITER);
+  const { iv, ct } = await encryptBytes(key, plain);
+  const out = new Uint8Array(4 + 16 + 12 + ct.length);
+  out.set(MAGIC, 0); out.set(salt, 4); out.set(iv, 20); out.set(ct, 32);
+  const file = new File([out], `loginnote_iphone_backup_${today()}.lnb`, { type: 'application/octet-stream' });
+  offerFile(file, `${session.entries.length}件をバックアップしました（暗号化済み）。`);
+}
+$('#fileBackup').addEventListener('change', async (ev) => {
+  const f = ev.target.files[0]; ev.target.value = ''; if (!f || !session) return;
+  const bytes = new Uint8Array(await f.arrayBuffer());
+  if (bytes.length < 33 || td.decode(bytes.subarray(0, 4)) !== 'LNB1') { toast('ログイン帳のバックアップファイルではありません'); return; }
+  const vals = await dialog({
+    title: 'バックアップを読み込む',
+    message: '書き出したときのパスフレーズを入力してください。同じ項目は上書き、それ以外は追加されます。',
+    fields: [{ label: 'パスフレーズ', type: 'password' }]
+  });
+  if (!vals) return;
+  let data;
+  try {
+    const key = await deriveKey(vals[0], bytes.slice(4, 20), BACKUP_ITER);
+    data = JSON.parse(td.decode(await decryptBytes(key, bytes.slice(20, 32), bytes.slice(32))));
+  } catch (e) { toast('パスフレーズが違うか、ファイルが壊れています', 3500); return; }
+  const list = (data.entries || []).map(normEntry);
+  for (const e of list) {
+    const i = session.entries.findIndex(x => x.id === e.id);
+    if (i >= 0) session.entries[i] = e; else session.entries.push(e);
+  }
+  if (await persist()) { toast(`${list.length}件を読み込みました`, 3000); renderList(); }
+});
+
+/* ---------- 起動 ---------- */
+if ('serviceWorker' in navigator && location.protocol === 'https:') {
+  navigator.serviceWorker.register('loginnote_iphone_sw.js').catch(() => {});
+}
+showAuth();
+</script>
+</body>
+</html>
